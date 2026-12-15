@@ -1,0 +1,1099 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>國小自然 6上｜第3單元《變動的大地》互動檢核測驗</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 React 與 ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <!-- 引入 Babel 以便在瀏覽器即時編譯 JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <!-- 引入 Canvas Confetti 慶祝五彩碎紙特效 -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <!-- 引入 Google Fonts Noto Sans TC -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background: linear-gradient(135deg, #fef3c7 0%, #d1fae5 50%, #e0f2fe 100%);
+            min-height: 100vh;
+            touch-action: manipulation; /* 優化平板觸控延遲 */
+            user-select: none;
+        }
+        input {
+            user-select: text;
+        }
+        /* 答對圈圈彈跳動畫 */
+        @keyframes popIn {
+            0% { transform: scale(0.3); opacity: 0; }
+            60% { transform: scale(1.15); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop-in {
+            animation: popIn 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+        /* 搖晃錯誤動畫 */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-8px); }
+            40%, 80% { transform: translateX(8px); }
+        }
+        .animate-shake {
+            animation: shake 0.4s ease-in-out;
+        }
+        /* 證書金屬光澤 */
+        .cert-border {
+            background-image: radial-gradient(#d97706 1px, transparent 1px), radial-gradient(#d97706 1px, #fffbeb 1px);
+            background-size: 20px 20px;
+            background-position: 0 0, 10px 10px;
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased overflow-x-hidden">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // ==========================================
+        // 1. 內嵌題庫 (解析自上傳學習單，分頁設計每頁 2 題，共 8 頁 15 題)
+        // ==========================================
+        const QUIZ_PAGES = [
+            {
+                page: 1,
+                title: "第一關：流水的力量（上）",
+                questions: [
+                    {
+                        id: 1,
+                        parts: ["1. 流水改變地表形貌的三種主要作用，依序為（", "）作用、搬運作用和堆積作用。"],
+                        blanks: [
+                            { answers: ["侵蝕"], hintLength: 2, concept: "流水三大作用依序為：先破壞帶走、再移動、最後沉積喔！" }
+                        ]
+                    },
+                    {
+                        id: 2,
+                        parts: ["2. 在模擬流水沖刷小土堆的實驗中，當澆水的水量愈大且土堆的坡度愈（", "）時，流水的侵蝕和搬運作用會愈明顯。"],
+                        blanks: [
+                            { answers: ["陡", "大"], hintLength: 1, concept: "坡度愈傾斜（形容坡度非常斜的一個字），水流衝擊力愈強！" }
+                        ]
+                    }
+                ]
+            },
+            {
+                page: 2,
+                title: "第二關：河流上中下游與曲流",
+                questions: [
+                    {
+                        id: 3,
+                        parts: ["3. 同一條河流中，河道最狹窄、水流最湍急，且岸邊常見大型有稜角石頭的位置是在河流的（", "）游；而岸邊常見圓滑「鵝卵石」的則是（", "）游。"],
+                        blanks: [
+                            { answers: ["上"], hintLength: 1, concept: "地勢最高、水流最急的是河流的哪一段呢？" },
+                            { answers: ["中"], hintLength: 1, concept: "石塊經過搬運碰撞磨圓成鵝卵石，主要出現在河流的哪一段？" }
+                        ]
+                    },
+                    {
+                        id: 4,
+                        parts: ["4. 在彎曲的河道（曲流）中，外側的（", "）岸因為水流速度較快，侵蝕作用旺盛；內側的（", "）岸則因為水流較緩，堆積作用旺盛。"],
+                        blanks: [
+                            { answers: ["凹"], hintLength: 1, concept: "記得口訣嗎？「＿侵快、＿堆慢」，外側向內凹陷的是哪一岸？" },
+                            { answers: ["凸"], hintLength: 1, concept: "內側向外凸出、水流較慢容易堆積泥沙的是哪一岸？" }
+                        ]
+                    }
+                ]
+            },
+            {
+                page: 3,
+                title: "第三關：多變的海岸地形",
+                questions: [
+                    {
+                        id: 5,
+                        parts: ["5. 澎湖縣的鯨魚洞、新北市老梅的綠石槽，都是受到海水長期（", "）作用所形成的海岸地形景觀。"],
+                        blanks: [
+                            { answers: ["侵蝕"], hintLength: 2, concept: "海浪不斷拍打切割岩石，形成海蝕洞、海蝕溝的作用名稱。" }
+                        ]
+                    },
+                    {
+                        id: 6,
+                        parts: ["6. 花蓮縣七星潭的礫石灘與臺南市曾文溪口的沙洲，則是由於海水或海流的搬運與（", "）作用所形成的「海積地形」。"],
+                        blanks: [
+                            { answers: ["堆積"], hintLength: 2, concept: "海積地形是由泥沙碎屑沉積下來的什麼作用形成的呢？" }
+                        ]
+                    }
+                ]
+            },
+            {
+                page: 4,
+                title: "第四關：認識岩石與礦物",
+                questions: [
+                    {
+                        id: 7,
+                        parts: ["7. 自然界中，岩石是由一種或一種以上的（", "）所組成的集合體。"],
+                        blanks: [
+                            { answers: ["礦物"], hintLength: 2, concept: "例如方解石、石英、長石等，組成岩石的基本天然物質稱為什麼？" }
+                        ]
+                    },
+                    {
+                        id: 8,
+                        parts: ["8. 觀察花崗岩時，裡面黑色亮晶晶的部分是黑雲母，白色半透明的部分是（", "），褐紅色的部分則是長石。"],
+                        blanks: [
+                            { answers: ["石英"], hintLength: 2, concept: "花崗岩三寶：黑雲母、長石，還有白色半透明、硬度很高的那一位！" }
+                        ]
+                    }
+                ]
+            },
+            {
+                page: 5,
+                title: "第五關：岩石的三大分類",
+                questions: [
+                    {
+                        id: 9,
+                        parts: ["9. 依照形成的原因不同，岩石可分為火成岩、（", "）岩和變質岩三大類。其中，由岩漿冷卻凝固形成的是（", "）岩。"],
+                        blanks: [
+                            { answers: ["沉積"], hintLength: 2, concept: "由泥沙、礫石等碎屑層層壓密膠結而成的岩石類別。" },
+                            { answers: ["火成"], hintLength: 2, concept: "由熾熱岩漿冷卻凝固而成的岩石類別。" }
+                        ]
+                    }
+                ]
+            },
+            {
+                page: 6,
+                title: "第六關：礦物特性與生活應用",
+                questions: [
+                    {
+                        id: 10,
+                        parts: ["10. 礦物抵抗磨損的能力稱為（", "）。將「石英」與「壹圓硬幣」互相刻劃後，表面會留下凹痕或粉末的是（", "），表示它的抵抗磨損能力較小。"],
+                        blanks: [
+                            { answers: ["硬度"], hintLength: 2, concept: "用來比較礦物軟硬、抵抗刮損能力的專有名詞。" },
+                            { answers: ["壹圓硬幣", "一圓硬幣"], hintLength: 4, concept: "「石英」和「壹圓硬幣」誰比較軟、會被刮出凹痕呢？（請填寫題目中的完整名稱）" }
+                        ]
+                    },
+                    {
+                        id: 11,
+                        parts: ["11. 日常生活中，我們常利用軟而黑的（", "）來製作鉛筆筆心；利用主要成分為方解石的（", "）岩來製造水泥。"],
+                        blanks: [
+                            { answers: ["石墨"], hintLength: 2, concept: "質地很軟、容易留下黑色痕跡，適合做鉛筆筆心的礦物。" },
+                            { answers: ["石灰"], hintLength: 2, concept: "主要成分為方解石、滴稀鹽酸會冒泡泡的岩石（題目後面已有「岩」字）。" }
+                        ]
+                    }
+                ]
+            },
+            {
+                page: 7,
+                title: "第七關：岩石風化與土壤形成",
+                questions: [
+                    {
+                        id: 12,
+                        parts: ["12. 曝露在空氣中的岩石，長期受到陽光、空氣、水、氣溫變化或生物活動影響，而逐漸碎裂、變色的過程，稱為（", "）作用。"],
+                        blanks: [
+                            { answers: ["風化"], hintLength: 2, concept: "岩石在原地受到日曬雨淋與生物影響而碎裂變色的過程。" }
+                        ]
+                    },
+                    {
+                        id: 13,
+                        parts: ["13. 海邊的岩石常會出現像蜂巢一樣佈滿小洞的奇特景觀，這主要是因為海水蒸發後，留在岩縫中的（", "）結晶膨脹，把砂粒往外推擠所造成的。"],
+                        blanks: [
+                            { answers: ["鹽分", "鹽"], hintLength: 2, concept: "海水乾掉蒸發後，會留下白色結晶的物質是什麼呢？" }
+                        ]
+                    }
+                ]
+            },
+            {
+                page: 8,
+                title: "最終關卡：土壤與大地變遷",
+                questions: [
+                    {
+                        id: 14,
+                        parts: ["14. 土壤除了包含岩石風化後產生的碎屑外，還混合了動植物遺體（", "）分解後的物質，能提供植物生長所需的養分。"],
+                        blanks: [
+                            { answers: ["腐化"], hintLength: 2, concept: "動植物遺體經過微生物分解變成腐植質的過程（＿化）。" }
+                        ]
+                    },
+                    {
+                        id: 15,
+                        parts: ["15. 科學家在高山的山壁岩層中發現了海中生物「扇貝」的化石，這代表古時候這座山壁的位置是在（", "）裡，後來因地層變動才抬升成高山。"],
+                        blanks: [
+                            { answers: ["海洋", "海", "海底"], hintLength: 2, concept: "「扇貝」是生活在哪裡的生物呢？" }
+                        ]
+                    }
+                ]
+            }
+        ];
+
+        // 計算總空格數 (共 19 格)
+        const TOTAL_BLANKS = QUIZ_PAGES.reduce(
+            (sum, page) => sum + page.questions.reduce((qSum, q) => qSum + q.blanks.length, 0),
+            0
+        );
+
+        // ==========================================
+        // 2. 音效產生器 (Web Audio API，免外部檔案)
+        // ==========================================
+        const playSound = (type) => {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+
+                const now = ctx.currentTime;
+                if (type === 'correct') {
+                    // 叮咚高音和弦
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(523.25, now); // C5
+                    osc.frequency.setValueAtTime(659.25, now + 0.12); // E5
+                    osc.frequency.setValueAtTime(783.99, now + 0.24); // G5
+                    osc.frequency.setValueAtTime(1046.50, now + 0.36); // C6
+                    gain.gain.setValueAtTime(0.25, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.65);
+                    osc.start(now);
+                    osc.stop(now + 0.65);
+                } else if (type === 'wrong') {
+                    // 低沉提示音
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(220, now);
+                    osc.frequency.linearRampToValueAtTime(160, now + 0.3);
+                    gain.gain.setValueAtTime(0.25, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
+                    osc.start(now);
+                    osc.stop(now + 0.35);
+                } else if (type === 'fail') {
+                    // 挑戰失敗音效
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(300, now);
+                    osc.frequency.linearRampToValueAtTime(100, now + 0.8);
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.85);
+                    osc.start(now);
+                    osc.stop(now + 0.85);
+                } else if (type === 'victory') {
+                    // 過關證照號角
+                    osc.type = 'triangle';
+                    [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+                        osc.frequency.setValueAtTime(freq, now + idx * 0.15);
+                    });
+                    gain.gain.setValueAtTime(0.3, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.9);
+                    osc.start(now);
+                    osc.stop(now + 0.9);
+                }
+            } catch (e) {
+                // 忽略瀏覽器音訊自動播放限制錯誤
+            }
+        };
+
+        // ==========================================
+        // 3. 主應用程式元件
+        // ==========================================
+        function App() {
+            // 畫面狀態: 'login' | 'quiz' | 'fail' | 'certificate'
+            const [screen, setScreen] = useState('login');
+            const [studentName, setStudentName] = useState('');
+            const [loginError, setLoginError] = useState('');
+
+            // 管理員設定狀態 (讀取 localStorage 記憶設定，預設 15 分鐘)
+            const [timerMinutes, setTimerMinutes] = useState(() => {
+                const saved = localStorage.getItem('nature_6a_u3_timer_mins');
+                return saved ? parseInt(saved, 10) : 15;
+            });
+            const [showPwdModal, setShowPwdModal] = useState(false);
+            const [showAdminModal, setShowAdminModal] = useState(false);
+            const [adminPwdInput, setAdminPwdInput] = useState('');
+            const [pwdError, setPwdError] = useState('');
+            const [tempMinutes, setTempMinutes] = useState(timerMinutes);
+            const [adminSaveMsg, setAdminSaveMsg] = useState('');
+
+            // 遊戲進行狀態
+            const [currentPageIdx, setCurrentPageIdx] = useState(0);
+            const [score, setScore] = useState(20); // 預設起始分數 20 分
+            const [timeLeft, setTimeLeft] = useState(timerMinutes * 60);
+            const [startTimeStamp, setStartTimeStamp] = useState(null);
+            const [timeSpentSeconds, setTimeSpentSeconds] = useState(0);
+
+            // 作答與檢核狀態
+            // answers 格式: { "qId_blankIdx": "學生輸入內容" }
+            const [answers, setAnswers] = useState({});
+            // wrongFields 格式: { "qId_blankIdx": true } 標記答錯的框框
+            const [wrongFields, setWrongFields] = useState({});
+            const [feedbackModal, setFeedbackModal] = useState(null); // { title, message, type }
+            const [isLocked, setIsLocked] = useState(false); // 答對動效期間防呆鎖定
+            const [showCorrectOverlay, setShowCorrectOverlay] = useState(false);
+            const [wrongAttemptsCount, setWrongAttemptsCount] = useState(0); // 錯誤送出次數統計
+
+            // ==========================================
+            // 倒數計時器 Effect
+            // ==========================================
+            useEffect(() => {
+                if (screen !== 'quiz') return;
+
+                const timer = setInterval(() => {
+                    setTimeLeft((prev) => {
+                        if (prev <= 1) {
+                            clearInterval(timer);
+                            triggerFail('時間歸零啦！大地探險時間結束囉～');
+                            return 0;
+                        }
+                        return prev - 1;
+                    });
+                }, 1000);
+
+                return () => clearInterval(timer);
+            }, [screen]);
+
+            // ==========================================
+            // 功能函式
+            // ==========================================
+            // 觸發挑戰失敗
+            const triggerFail = (reasonText) => {
+                setIsLocked(false);
+                setShowCorrectOverlay(false);
+                setFeedbackModal({
+                    title: '挑戰失敗',
+                    message: reasonText,
+                    type: 'fail'
+                });
+                playSound('fail');
+                setScreen('fail');
+            };
+
+            // 開始遊戲
+            const handleStartQuiz = (e) => {
+                e.preventDefault();
+                const trimmed = studentName.trim();
+                if (!trimmed) {
+                    setLoginError('請先輸入你的「姓名或暱稱」，才能出發探險喔！');
+                    return;
+                }
+                if (trimmed.length > 20) {
+                    setLoginError('名稱或暱稱不能超過 20 個字元喔！');
+                    return;
+                }
+                setLoginError('');
+                setScore(20);
+                setCurrentPageIdx(0);
+                setAnswers({});
+                setWrongFields({});
+                setFeedbackModal(null);
+                setWrongAttemptsCount(0);
+                setIsLocked(false);
+                setShowCorrectOverlay(false);
+                setTimeLeft(timerMinutes * 60);
+                setStartTimeStamp(Date.now());
+                setScreen('quiz');
+            };
+
+            // 系統重啟（回到首頁輸入名稱，分數與時間重置）
+            const handleRestartSystem = () => {
+                setStudentName('');
+                setLoginError('');
+                setScore(20);
+                setCurrentPageIdx(0);
+                setAnswers({});
+                setWrongFields({});
+                setFeedbackModal(null);
+                setWrongAttemptsCount(0);
+                setIsLocked(false);
+                setShowCorrectOverlay(false);
+                setTimeLeft(timerMinutes * 60);
+                setScreen('login');
+            };
+
+            // 管理員密碼驗證
+            const handleVerifyAdminPwd = (e) => {
+                e.preventDefault();
+                if (adminPwdInput === 'otwang2026') {
+                    setPwdError('');
+                    setAdminPwdInput('');
+                    setShowPwdModal(false);
+                    setTempMinutes(timerMinutes);
+                    setAdminSaveMsg('');
+                    setShowAdminModal(true);
+                } else {
+                    setPwdError('密碼不正確喔！請重新輸入。');
+                }
+            };
+
+            // 儲存管理員時間設定
+            const handleSaveAdminSettings = (e) => {
+                e.preventDefault();
+                const mins = Math.max(1, Math.min(120, Number(tempMinutes) || 15));
+                setTimerMinutes(mins);
+                localStorage.setItem('nature_6a_u3_timer_mins', mins.toString());
+                setTimeLeft(mins * 60);
+                setAdminSaveMsg(`已成功更新測驗時間為 ${mins} 分鐘！`);
+                setTimeout(() => {
+                    setShowAdminModal(false);
+                    setAdminSaveMsg('');
+                }, 1000);
+            };
+
+            // 處理輸入框變更
+            const handleInputChange = (key, val) => {
+                if (isLocked) return;
+                setAnswers((prev) => ({ ...prev, [key]: val }));
+                // 學生修改時移除該格紅框標記
+                if (wrongFields[key]) {
+                    setWrongFields((prev) => {
+                        const copy = { ...prev };
+                        delete copy[key];
+                        return copy;
+                    });
+                }
+            };
+
+            // 檢查目前頁面是否所有空格皆已填寫
+            const currentPageData = QUIZ_PAGES[currentPageIdx];
+            const isCurrentPageAllFilled = currentPageData.questions.every((q) =>
+                q.blanks.every((_, bIdx) => {
+                    const val = answers[`${q.id}_${bIdx}`];
+                    return val && val.trim().length > 0;
+                })
+            );
+
+            // 送出答案並檢核
+            const handleSubmitPage = () => {
+                if (isLocked || !isCurrentPageAllFilled) return;
+
+                let pageCorrectBlanks = 0;
+                let firstErrorInfo = null;
+                const newWrongFields = {};
+
+                currentPageData.questions.forEach((q) => {
+                    q.blanks.forEach((blank, bIdx) => {
+                        const key = `${q.id}_${bIdx}`;
+                        const userAns = (answers[key] || '').trim();
+                        // 比對是否符合任一標準答案 (忽略全形/半形空白與大小寫)
+                        const isMatch = blank.answers.some(
+                            (ans) => ans.toLowerCase() === userAns.toLowerCase()
+                        );
+
+                        if (isMatch) {
+                            pageCorrectBlanks += 1;
+                        } else {
+                            newWrongFields[key] = true;
+                            if (!firstErrorInfo) {
+                                firstErrorInfo = {
+                                    qId: q.id,
+                                    blankOrder: q.blanks.length > 1 ? `第 ${bIdx + 1} 個空格` : '',
+                                    hintLength: blank.hintLength,
+                                    concept: blank.concept
+                                };
+                            }
+                        }
+                    });
+                });
+
+                // 情況 A：本頁全對！
+                if (!firstErrorInfo) {
+                    setWrongFields({});
+                    setFeedbackModal(null);
+                    // 每答對 1 個空格獲得 10 分
+                    const earnedPoints = pageCorrectBlanks * 10;
+                    setScore((prev) => prev + earnedPoints);
+
+                    // 啟動鎖定與全螢幕慶祝動效 (1.8 秒)
+                    setIsLocked(true);
+                    setShowCorrectOverlay(true);
+                    playSound('correct');
+
+                    // 噴發五彩碎紙
+                    if (window.confetti) {
+                        window.confetti({
+                            particleCount: 90,
+                            spread: 75,
+                            origin: { y: 0.6 }
+                        });
+                    }
+
+                    setTimeout(() => {
+                        setShowCorrectOverlay(false);
+                        setIsLocked(false);
+
+                        // 判斷是否還有下一頁
+                        if (currentPageIdx + 1 < QUIZ_PAGES.length) {
+                            setCurrentPageIdx((prev) => prev + 1);
+                            window.scrollTo({ top: 0, behavior: 'smooth' });
+                        } else {
+                            // 全部題目完成，進入證照畫面
+                            const elapsed = Math.max(1, Math.floor((Date.now() - startTimeStamp) / 1000));
+                            setTimeSpentSeconds(elapsed);
+                            playSound('victory');
+                            if (window.confetti) {
+                                window.confetti({ particleCount: 150, spread: 100, origin: { y: 0.5 } });
+                            }
+                            setScreen('certificate');
+                        }
+                    }, 1800);
+                } else {
+                    // 情況 B：有錯！扣 5 分，顯示友善教學提示
+                    playSound('wrong');
+                    setWrongFields(newWrongFields);
+                    setWrongAttemptsCount((prev) => prev + 1);
+
+                    const nextScore = score - 5;
+                    setScore(nextScore);
+
+                    // 檢查分數是否 <= 0
+                    if (nextScore <= 0) {
+                        setScore(0);
+                        triggerFail('分數歸零了！別氣餒，複習一下課本概念再來挑戰一次吧！');
+                        return;
+                    }
+
+                    // 組合客製化提示訊息
+                    const posText = firstErrorInfo.blankOrder ? `（${firstErrorInfo.blankOrder}）` : '';
+                    setFeedbackModal({
+                        title: `再想一想喔！扣 5 分（目前剩餘 ${nextScore} 分）`,
+                        message: `第 ${firstErrorInfo.qId} 題${posText}要填寫「${firstErrorInfo.hintLength} 個字」喔！\n💡 老師小提示：${firstErrorInfo.concept}`,
+                        type: 'hint'
+                    });
+                }
+            };
+
+            // 格式化時間 mm:ss
+            const formatTime = (secs) => {
+                const m = Math.floor(secs / 60).toString().padStart(2, '0');
+                const s = (secs % 60).toString().padStart(2, '0');
+                return `${m}:${s}`;
+            };
+
+            // 格式化花費時間（中文）
+            const formatDurationText = (secs) => {
+                const m = Math.floor(secs / 60);
+                const s = secs % 60;
+                if (m === 0) return `${s} 秒`;
+                return `${m} 分 ${s} 秒`;
+            };
+
+            // 計算證照等級與答對率
+            // 答對率計算：答對總格數 (19) / (答對總格數 19 + 錯誤送出次數)
+            const getCertificateInfo = () => {
+                const totalTries = TOTAL_BLANKS + wrongAttemptsCount;
+                const accuracy = Math.round((TOTAL_BLANKS / totalTries) * 100);
+
+                if (accuracy >= 90) {
+                    return {
+                        accuracy,
+                        medal: '🥇',
+                        badgeTitle: '金質獎章・大地地質小博士',
+                        badgeColor: 'from-amber-400 via-yellow-300 to-amber-500 text-amber-950 border-amber-500',
+                        comment: '太厲害了！你對流水作用、岩石礦物與大地變遷瞭若指掌，展現了頂尖的自然科學素養！'
+                    };
+                } else if (accuracy >= 70) {
+                    return {
+                        accuracy,
+                        medal: '🥈',
+                        badgeTitle: '銀質獎章・地科探索小達人',
+                        badgeColor: 'from-slate-300 via-gray-100 to-slate-400 text-slate-900 border-slate-400',
+                        comment: '表現非常優秀！大部分的地質概念都難不倒你，繼續保持這份好奇心與觀察力！'
+                    };
+                } else if (accuracy >= 50) {
+                    return {
+                        accuracy,
+                        medal: '🥉',
+                        badgeTitle: '銅質獎章・勤奮地質見習生',
+                        badgeColor: 'from-orange-300 via-amber-200 to-orange-400 text-orange-950 border-orange-400',
+                        comment: '順利完成挑戰！有幾個容易混淆的科學名詞多練習幾次就會更熟練囉，繼續加油！'
+                    };
+                } else {
+                    return {
+                        accuracy,
+                        medal: '🌱',
+                        badgeTitle: '完成挑戰，還需加油！',
+                        badgeColor: 'from-emerald-200 via-teal-100 to-emerald-300 text-emerald-950 border-emerald-400',
+                        comment: '完成挑戰，還需加油！建議再把課本《變動的大地》重點複習一遍，下次一定能拿到獎章！'
+                    };
+                }
+            };
+
+            return (
+                <div className="min-h-screen flex flex-col justify-between relative">
+                    {/* ==========================================
+                        最左上角：不明顯的管理員設定小按鈕 (小齒輪)
+                       ========================================== */}
+                    <button
+                        onClick={() => {
+                            setAdminPwdInput('');
+                            setPwdError('');
+                            setShowPwdModal(true);
+                        }}
+                        title="教師管理設定"
+                        aria-label="教師管理設定"
+                        className="fixed top-2 left-2 z-40 p-2 rounded-full text-slate-500/40 hover:text-slate-700 hover:bg-white/60 transition-all duration-200 focus:outline-none"
+                    >
+                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                        </svg>
+                    </button>
+
+                    {/* ==========================================
+                        畫面 1：首頁登入畫面
+                       ========================================== */}
+                    {screen === 'login' && (
+                        <main className="flex-1 flex items-center justify-center p-4 sm:p-8">
+                            <div className="w-full max-w-xl bg-white/95 backdrop-blur-md rounded-3xl shadow-2xl border-4 border-amber-300 p-6 sm:p-10 text-center">
+                                <div className="inline-flex items-center justify-center w-20 h-20 rounded-2xl bg-gradient-to-br from-amber-400 to-emerald-500 text-white text-4xl shadow-lg mb-4">
+                                    ⛰️
+                                </div>
+                                <div className="inline-block px-4 py-1 rounded-full bg-emerald-100 text-emerald-800 font-bold text-sm sm:text-base mb-2">
+                                    國小自然 6上｜第 3 單元總複習
+                                </div>
+                                <h1 className="text-3xl sm:text-4xl font-black text-slate-800 tracking-tight mb-3">
+                                    《變動的大地》互動檢核
+                                </h1>
+                                <p className="text-slate-600 text-base sm:text-lg mb-6 leading-relaxed">
+                                    歡迎來到地質探險站！請輸入你的姓名或暱稱，<br className="hidden sm:inline" />
+                                    準備好挑戰流水、海岸、岩石與土壤的奧秘了嗎？
+                                </p>
+
+                                {/* 規則小卡 */}
+                                <div className="bg-amber-50/90 rounded-2xl p-4 mb-6 text-left border border-amber-200 grid grid-cols-2 gap-3 text-sm sm:text-base">
+                                    <div className="flex items-center gap-2">
+                                        <span className="text-xl">⏱️</span>
+                                        <span>限時：<strong>{timerMinutes} 分鐘</strong></span>
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                        <span className="text-xl">⭐</span>
+                                        <span>起始分數：<strong>20 分</strong></span>
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                        <span className="text-xl">⭕</span>
+                                        <span>答對 1 格：<strong>+10 分</strong></span>
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                        <span className="text-xl">⚠️</span>
+                                        <span>送出有誤：<strong>-5 分</strong></span>
+                                    </div>
+                                </div>
+
+                                <form onSubmit={handleStartQuiz} className="space-y-4">
+                                    <div className="text-left">
+                                        <div className="flex items-center justify-between mb-2">
+                                            <label className="block text-slate-700 font-bold text-lg">
+                                                探險家名稱 / 暱稱：
+                                            </label>
+                                            <span className="text-sm font-bold text-slate-500">
+                                                {studentName.length} / 20 字
+                                            </span>
+                                        </div>
+                                        <input
+                                            type="text"
+                                            value={studentName}
+                                            onChange={(e) => {
+                                                // 強制截斷在 20 字元以內（防範複製貼上或輸入法組合超過）
+                                                const limitedVal = e.target.value.slice(0, 20);
+                                                setStudentName(limitedVal);
+                                                if (loginError) setLoginError('');
+                                            }}
+                                            placeholder="例如：六年1班 王小明（限20字內）"
+                                            maxLength={20}
+                                            className="w-full px-5 py-4 text-xl font-bold rounded-2xl border-2 border-slate-300 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-200 outline-none transition bg-slate-50"
+                                        />
+                                        {loginError && (
+                                            <p className="text-rose-600 font-bold mt-2 text-base flex items-center gap-1">
+                                                <span>❗</span> {loginError}
+                                            </p>
+                                        )}
+                                    </div>
+
+                                    <button
+                                        type="submit"
+                                        className="w-full py-4 px-8 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 active:scale-[0.98] text-white font-black text-2xl shadow-xl shadow-emerald-500/30 transition-all cursor-pointer"
+                                    >
+                                        開始大地探險 🚀
+                                    </button>
+                                </form>
+                            </div>
+                        </main>
+                    )}
+
+                    {/* ==========================================
+                        畫面 2：互動測驗主畫面
+                       ========================================== */}
+                    {screen === 'quiz' && (
+                        <div className="flex-1 flex flex-col max-w-4xl w-full mx-auto p-4 sm:p-6">
+                            {/* 頂部 HUD：左側進度、右上角「剩餘時間」與「目前分數」 */}
+                            <header className="flex flex-wrap items-center justify-between gap-3 bg-white/90 backdrop-blur-md rounded-2xl shadow-md border-2 border-slate-200 px-4 py-3 mb-5">
+                                <div className="flex items-center gap-3">
+                                    <span className="px-3 py-1.5 rounded-xl bg-amber-100 text-amber-900 font-black text-base sm:text-lg">
+                                        關卡 {currentPageIdx + 1} / {QUIZ_PAGES.length}
+                                    </span>
+                                    <span className="hidden md:inline-block font-bold text-slate-600 text-base">
+                                        探險家：{studentName}
+                                    </span>
+                                </div>
+
+                                {/* 右上角：剩餘時間 & 目前分數 */}
+                                <div className="flex items-center gap-3 ml-auto">
+                                    <div className={`flex items-center gap-2 px-4 py-2 rounded-xl font-black text-lg sm:text-xl border-2 ${
+                                        timeLeft <= 60
+                                            ? 'bg-rose-100 text-rose-700 border-rose-400 animate-pulse'
+                                            : 'bg-sky-50 text-sky-800 border-sky-200'
+                                    }`}>
+                                        <span>⏱️</span>
+                                        <span>{formatTime(timeLeft)}</span>
+                                    </div>
+
+                                    <div className={`flex items-center gap-2 px-4 py-2 rounded-xl font-black text-lg sm:text-xl border-2 ${
+                                        score <= 10
+                                            ? 'bg-amber-100 text-amber-800 border-amber-400'
+                                            : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                    }`}>
+                                        <span>🏆</span>
+                                        <span>{score} 分</span>
+                                    </div>
+                                </div>
+                            </header>
+
+                            {/* 進度條 */}
+                            <div className="w-full h-3 bg-white/70 rounded-full overflow-hidden mb-5 shadow-inner">
+                                <div
+                                    className="h-full bg-gradient-to-r from-amber-400 to-emerald-500 transition-all duration-500 rounded-full"
+                                    style={{ width: `${((currentPageIdx) / QUIZ_PAGES.length) * 100}%` }}
+                                />
+                            </div>
+
+                            {/* 題目卡片區 */}
+                            <main className="flex-1 flex flex-col justify-center">
+                                <div className="bg-white/95 backdrop-blur-md rounded-3xl shadow-xl border-2 border-emerald-200 p-6 sm:p-8 mb-5">
+                                    <h2 className="text-xl sm:text-2xl font-black text-emerald-800 pb-3 mb-6 border-b-2 border-emerald-100 flex items-center gap-2">
+                                        <span>🧭</span>
+                                        <span>{currentPageData.title}</span>
+                                    </h2>
+
+                                    <div className="space-y-8">
+                                        {currentPageData.questions.map((q) => (
+                                            <div
+                                                key={q.id}
+                                                className="p-5 sm:p-6 rounded-2xl bg-slate-50/90 border-2 border-slate-200/80 text-xl sm:text-2xl leading-relaxed sm:leading-loose font-medium text-slate-800"
+                                            >
+                                                {q.parts.map((partText, idx) => {
+                                                    const blankKey = `${q.id}_${idx}`;
+                                                    const hasBlankAfter = idx < q.blanks.length;
+                                                    const isWrong = wrongFields[blankKey];
+                                                    const blankMeta = hasBlankAfter ? q.blanks[idx] : null;
+
+                                                    return (
+                                                        <React.Fragment key={idx}>
+                                                            <span>{partText}</span>
+                                                            {hasBlankAfter && (
+                                                                <input
+                                                                    type="text"
+                                                                    disabled={isLocked}
+                                                                    value={answers[blankKey] || ''}
+                                                                    onChange={(e) => handleInputChange(blankKey, e.target.value)}
+                                                                    placeholder={`${blankMeta.hintLength}個字`}
+                                                                    aria-label={`第${q.id}題第${idx + 1}格`}
+                                                                    style={{
+                                                                        width: `${Math.max(4.5, blankMeta.hintLength * 1.6 + 1.5)}em`
+                                                                    }}
+                                                                    className={`inline-block mx-1.5 px-3 py-1.5 text-center font-black text-xl sm:text-2xl rounded-xl border-b-4 border-2 outline-none transition-all align-baseline ${
+                                                                        isWrong
+                                                                            ? 'bg-rose-50 border-rose-500 text-rose-700 animate-shake'
+                                                                            : 'bg-white border-emerald-400 focus:border-amber-500 focus:ring-4 focus:ring-amber-200 text-emerald-900'
+                                                                    }`}
+                                                                />
+                                                            )}
+                                                        </React.Fragment>
+                                                    );
+                                                })}
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                {/* 客製化教學提示框 (答錯時顯示，絕不使用 alert()) */}
+                                {feedbackModal && feedbackModal.type === 'hint' && (
+                                    <div className="mb-5 p-5 rounded-2xl bg-rose-50 border-2 border-rose-400 shadow-lg animate-pop-in">
+                                        <div className="flex items-start gap-3">
+                                            <span className="text-3xl">🦉</span>
+                                            <div className="flex-1">
+                                                <h3 className="font-black text-rose-800 text-lg sm:text-xl mb-1">
+                                                    {feedbackModal.title}
+                                                </h3>
+                                                <p className="text-rose-900 font-bold text-base sm:text-lg whitespace-pre-line leading-relaxed">
+                                                    {feedbackModal.message}
+                                                </p>
+                                            </div>
+                                            <button
+                                                onClick={() => setFeedbackModal(null)}
+                                                className="px-3 py-1 rounded-xl bg-rose-200/70 hover:bg-rose-300 text-rose-900 font-bold text-sm"
+                                            >
+                                                知道了
+                                            </button>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* 下方明顯的「送出答案」大按鈕 */}
+                                <div className="pb-4">
+                                    <button
+                                        type="button"
+                                        disabled={!isCurrentPageAllFilled || isLocked}
+                                        onClick={handleSubmitPage}
+                                        className={`w-full py-5 px-8 rounded-2xl font-black text-2xl sm:text-3xl shadow-xl transition-all flex items-center justify-center gap-3 ${
+                                            isLocked
+                                                ? 'bg-slate-400 text-white cursor-not-allowed opacity-70'
+                                                : isCurrentPageAllFilled
+                                                    ? 'bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 active:scale-[0.98] text-white shadow-orange-500/30 cursor-pointer'
+                                                    : 'bg-slate-300 text-slate-500 cursor-not-allowed'
+                                        }`}
+                                    >
+                                        <span>
+                                            {isLocked
+                                                ? '檢核通過，準備前往下一關...'
+                                                : isCurrentPageAllFilled
+                                                    ? '送出答案 ✨'
+                                                    : '請先填完本頁所有空格喔！'}
+                                        </span>
+                                    </button>
+                                </div>
+                            </main>
+                        </div>
+                    )}
+
+                    {/* ==========================================
+                        全螢幕答對動效與防呆鎖定遮罩 (1.8 秒)
+                       ========================================== */}
+                    {showCorrectOverlay && (
+                        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+                            <div className="bg-white rounded-3xl px-10 py-8 shadow-2xl border-4 border-emerald-400 text-center animate-pop-in">
+                                <div className="text-7xl sm:text-8xl mb-3">⭕</div>
+                                <div className="text-3xl sm:text-4xl font-black text-emerald-600 mb-2">
+                                    答對了！
+                                </div>
+                                <div className="text-xl font-bold text-amber-600">
+                                    +{currentPageData.questions.reduce((acc, q) => acc + q.blanks.length * 10, 0)} 分！太棒了！
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* ==========================================
+                        畫面 3：挑戰失敗畫面
+                       ========================================== */}
+                    {screen === 'fail' && (
+                        <main className="flex-1 flex items-center justify-center p-4 sm:p-8">
+                            <div className="w-full max-w-lg bg-white/95 rounded-3xl shadow-2xl border-4 border-rose-400 p-8 text-center animate-pop-in">
+                                <div className="text-7xl mb-4">🌋</div>
+                                <h2 className="text-3xl sm:text-4xl font-black text-rose-600 mb-3">
+                                    挑戰失敗！
+                                </h2>
+                                <p className="text-slate-700 font-bold text-lg sm:text-xl mb-6 leading-relaxed">
+                                    {feedbackModal?.message || '很可惜，這次的探險能量耗盡了！'}
+                                </p>
+
+                                <div className="bg-rose-50 rounded-2xl p-4 mb-6 border border-rose-200 text-rose-900 font-bold">
+                                    探險家：{studentName} ｜ 最終分數：{score} 分
+                                </div>
+
+                                <button
+                                    onClick={handleRestartSystem}
+                                    className="w-full py-4 px-8 rounded-2xl bg-gradient-to-r from-rose-500 to-red-600 hover:from-rose-600 hover:to-red-700 active:scale-[0.98] text-white font-black text-2xl shadow-xl shadow-rose-500/30 transition-all cursor-pointer"
+                                >
+                                    重新開始 🔄
+                                </button>
+                            </div>
+                        </main>
+                    )}
+
+                    {/* ==========================================
+                        畫面 4：完成證照系統
+                       ========================================== */}
+                    {screen === 'certificate' && (() => {
+                        const cert = getCertificateInfo();
+                        return (
+                            <main className="flex-1 flex items-center justify-center p-4 sm:p-8">
+                                <div className="w-full max-w-2xl cert-border rounded-3xl shadow-2xl border-8 border-amber-500 p-4 sm:p-6 animate-pop-in">
+                                    <div className="bg-white/95 rounded-2xl border-2 border-amber-300 p-6 sm:p-10 text-center">
+                                        <div className="text-sm sm:text-base font-black tracking-widest text-amber-700 uppercase mb-1">
+                                            CERTIFICATE OF COMPLETION
+                                        </div>
+                                        <h1 className="text-3xl sm:text-4xl font-black text-slate-800 mb-2">
+                                            🏅 榮譽完成證照 🏅
+                                        </h1>
+                                        <p className="text-slate-500 font-bold text-base sm:text-lg mb-6">
+                                            國小自然 6上｜第 3 單元《變動的大地》
+                                        </p>
+
+                                        {/* 獎章展示區 */}
+                                        <div className={`inline-flex flex-col items-center px-6 py-4 rounded-2xl bg-gradient-to-br ${cert.badgeColor} border-2 shadow-md mb-6`}>
+                                            <span className="text-6xl mb-2">{cert.medal}</span>
+                                            <span className="text-xl sm:text-2xl font-black">
+                                                {cert.badgeTitle}
+                                            </span>
+                                        </div>
+
+                                        {/* 學生資訊與成績單 */}
+                                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6 text-left">
+                                            <div className="bg-amber-50/80 p-4 rounded-2xl border border-amber-200">
+                                                <div className="text-xs font-bold text-amber-700 mb-1">探險家姓名</div>
+                                                <div className="text-xl font-black text-slate-800 truncate">{studentName}</div>
+                                            </div>
+                                            <div className="bg-emerald-50/80 p-4 rounded-2xl border border-emerald-200">
+                                                <div className="text-xs font-bold text-emerald-700 mb-1">最終得分</div>
+                                                <div className="text-2xl font-black text-emerald-700">{score} 分</div>
+                                            </div>
+                                            <div className="bg-sky-50/80 p-4 rounded-2xl border border-sky-200">
+                                                <div className="text-xs font-bold text-sky-700 mb-1">完成花費時間</div>
+                                                <div className="text-xl font-black text-sky-800">{formatDurationText(timeSpentSeconds)}</div>
+                                            </div>
+                                        </div>
+
+                                        {/* 評語與答對率 */}
+                                        <div className="bg-slate-50 rounded-2xl p-5 border border-slate-200 mb-6 text-left">
+                                            <div className="flex items-center justify-between mb-2">
+                                                <span className="font-black text-slate-700 text-base sm:text-lg">
+                                                    📊 綜合答對率：{cert.accuracy}%
+                                                </span>
+                                                <span className="text-sm font-bold text-slate-500">
+                                                    錯誤嘗試：{wrongAttemptsCount} 次
+                                                </span>
+                                            </div>
+                                            <p className="text-slate-700 font-medium text-base sm:text-lg leading-relaxed">
+                                                {cert.comment}
+                                            </p>
+                                        </div>
+
+                                        <button
+                                            onClick={handleRestartSystem}
+                                            className="w-full sm:w-auto py-4 px-10 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 active:scale-[0.98] text-white font-black text-xl shadow-lg transition-all cursor-pointer"
+                                        >
+                                            返回首頁重新挑戰 🏠
+                                        </button>
+                                    </div>
+                                </div>
+                            </main>
+                        );
+                    })()}
+
+                    {/* ==========================================
+                        彈窗 1：管理員密碼驗證 Modal
+                       ========================================== */}
+                    {showPwdModal && (
+                        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+                            <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border-2 border-slate-200 animate-pop-in">
+                                <h3 className="text-xl font-black text-slate-800 mb-2 flex items-center gap-2">
+                                    <span>🔐</span> 教師管理驗證
+                                </h3>
+                                <p className="text-slate-600 text-sm mb-4">
+                                    請輸入管理密碼以調整測驗倒數時間：
+                                </p>
+                                <form onSubmit={handleVerifyAdminPwd} className="space-y-4">
+                                    <input
+                                        type="password"
+                                        autoFocus
+                                        value={adminPwdInput}
+                                        onChange={(e) => setAdminPwdInput(e.target.value)}
+                                        placeholder="請輸入管理密碼"
+                                        className="w-full px-4 py-3 rounded-xl border-2 border-slate-300 focus:border-emerald-500 outline-none text-lg font-bold"
+                                    />
+                                    {pwdError && (
+                                        <p className="text-rose-600 text-sm font-bold">{pwdError}</p>
+                                    )}
+                                    <div className="flex gap-2 justify-end">
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowPwdModal(false)}
+                                            className="px-4 py-2.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold"
+                                        >
+                                            取消
+                                        </button>
+                                        <button
+                                            type="submit"
+                                            className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
+                                        >
+                                            確認進入
+                                        </button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* ==========================================
+                        彈窗 2：管理員時間設定介面 Modal
+                       ========================================== */}
+                    {showAdminModal && (
+                        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+                            <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border-2 border-emerald-400 animate-pop-in">
+                                <h3 className="text-2xl font-black text-slate-800 mb-2 flex items-center gap-2">
+                                    <span>⚙️</span> 測驗參數管理介面
+                                </h3>
+                                <p className="text-slate-600 text-sm mb-5">
+                                    設定完成後系統將自動記憶，所有學生重新挑戰時皆會套用此倒數時間。
+                                </p>
+
+                                <form onSubmit={handleSaveAdminSettings} className="space-y-5">
+                                    <div>
+                                        <label className="block font-bold text-slate-700 mb-2">
+                                            倒數計時長度（分鐘）：
+                                        </label>
+                                        <div className="flex items-center gap-3">
+                                            <input
+                                                type="number"
+                                                min="1"
+                                                max="120"
+                                                value={tempMinutes}
+                                                onChange={(e) => setTempMinutes(e.target.value)}
+                                                className="w-32 px-4 py-3 rounded-xl border-2 border-slate-300 focus:border-emerald-500 outline-none text-2xl font-black text-center"
+                                            />
+                                            <span className="text-lg font-bold text-slate-600">分鐘（預設 15 分鐘）</span>
+                                        </div>
+                                        {/* 快速選擇按鈕 */}
+                                        <div className="flex flex-wrap gap-2 mt-3">
+                                            {[5, 10, 15, 20, 30].map((m) => (
+                                                <button
+                                                    key={m}
+                                                    type="button"
+                                                    onClick={() => setTempMinutes(m)}
+                                                    className={`px-3 py-1.5 rounded-lg text-sm font-bold border ${
+                                                        Number(tempMinutes) === m
+                                                            ? 'bg-emerald-600 text-white border-emerald-600'
+                                                            : 'bg-slate-100 text-slate-700 border-slate-300 hover:bg-slate-200'
+                                                    }`}
+                                                >
+                                                    {m} 分鐘
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+
+                                    {adminSaveMsg && (
+                                        <div className="p-3 rounded-xl bg-emerald-100 text-emerald-800 font-bold text-center">
+                                            ✅ {adminSaveMsg}
+                                        </div>
+                                    )}
+
+                                    <div className="flex gap-2 justify-end pt-2">
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowAdminModal(false)}
+                                            className="px-4 py-2.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold"
+                                        >
+                                            關閉
+                                        </button>
+                                        <button
+                                            type="submit"
+                                            className="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-md"
+                                        >
+                                            儲存並記憶設定
+                                        </button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
